@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 
 export interface User {
   id: string;
@@ -23,29 +23,76 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+const getApiBase = () => '/api';
+
+const getAuthHeader = () => {
+  const token = localStorage.getItem('auth_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [authState, setAuthState] = useState<AuthState>({
     user: null,
-    isLoading: false
+    isLoading: true
   });
+
+  useEffect(() => {
+    const token = localStorage.getItem('auth_token');
+    if (!token) {
+      setAuthState(prev => ({ ...prev, isLoading: false }));
+      return;
+    }
+    (async () => {
+      try {
+        const res = await fetch(`${getApiBase()}/auth/me`, {
+          headers: { 'Content-Type': 'application/json', ...getAuthHeader() }
+        });
+        if (!res.ok) throw new Error('Session invalid');
+        const data = await res.json();
+        const user = data.user || data;
+        const authUser: User = {
+          id: user._id || user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          avatar: user.avatar,
+        };
+        setAuthState({ user: authUser, isLoading: false });
+      } catch {
+        localStorage.removeItem('auth_token');
+        window.dispatchEvent(new Event('auth_token_updated'));
+        setAuthState({ user: null, isLoading: false });
+      }
+    })();
+  }, []);
 
   const login = async (email: string, password: string) => {
     setAuthState(prev => ({ ...prev, isLoading: true }));
-    
+
     try {
-      // TODO: Replace with actual API call
-      console.log('Login API call:', { email, password });
-      
-      // Simulate API response
-      const mockUser: User = {
-        id: '1',
-        email,
-        name: email.split('@')[0],
-        role: email.includes('seller') ? 'seller' : 'buyer',
-        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
+      const res = await fetch(`${getApiBase()}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || 'Login failed');
+      }
+      const data = await res.json();
+      const { user, token } = data as { user: any; token: string };
+      if (token) {
+        localStorage.setItem('auth_token', token);
+        window.dispatchEvent(new Event('auth_token_updated'));
+      }
+      const authUser: User = {
+        id: user._id || user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        avatar: user.avatar,
       };
-      
-      setAuthState({ user: mockUser, isLoading: false });
+      setAuthState({ user: authUser, isLoading: false });
     } catch (error) {
       setAuthState(prev => ({ ...prev, isLoading: false }));
       throw error;
@@ -54,21 +101,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const register = async (email: string, password: string, name: string, role: 'buyer' | 'seller') => {
     setAuthState(prev => ({ ...prev, isLoading: true }));
-    
+
     try {
-      // TODO: Replace with actual API call
-      console.log('Register API call:', { email, password, name, role });
-      
-      // Simulate API response
-      const mockUser: User = {
-        id: Math.random().toString(36).substr(2, 9),
-        email,
-        name,
-        role,
-        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
+      const res = await fetch(`${getApiBase()}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, name, role })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || 'Registration failed');
+      }
+      const data = await res.json();
+      const { user, token } = data as { user: any; token: string };
+      if (token) {
+        localStorage.setItem('auth_token', token);
+        window.dispatchEvent(new Event('auth_token_updated'));
+      }
+      const authUser: User = {
+        id: user._id || user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        avatar: user.avatar,
       };
-      
-      setAuthState({ user: mockUser, isLoading: false });
+      setAuthState({ user: authUser, isLoading: false });
     } catch (error) {
       setAuthState(prev => ({ ...prev, isLoading: false }));
       throw error;
@@ -76,9 +133,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = () => {
-    // TODO: Add API call to invalidate token
-    console.log('Logout API call');
-    setAuthState({ user: null, isLoading: false });
+    try {
+      localStorage.removeItem('auth_token');
+      window.dispatchEvent(new Event('auth_token_updated'));
+    } finally {
+      setAuthState({ user: null, isLoading: false });
+    }
   };
 
   return (

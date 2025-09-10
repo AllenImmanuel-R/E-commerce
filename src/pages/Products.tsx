@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Search, Filter, Grid, List, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,71 +10,14 @@ import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import ProductCard from '@/components/ProductCard';
 
-// Mock products data - replace with API calls
+// Mock products data - used only if API fails
 const mockProducts = [
-  {
-    id: '1',
-    name: 'Premium Wireless Headphones',
-    price: 299.99,
-    originalPrice: 399.99,
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop',
-    rating: 4.8,
-    reviews: 152,
-    seller: 'TechGear Pro',
-    category: 'Electronics'
-  },
-  {
-    id: '2',
-    name: 'Organic Cotton T-Shirt',
-    price: 29.99,
-    image: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=400&fit=crop',
-    rating: 4.6,
-    reviews: 89,
-    seller: 'EcoWear',
-    category: 'Fashion'
-  },
-  {
-    id: '3',
-    name: 'Smart Fitness Watch',
-    price: 199.99,
-    originalPrice: 249.99,
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop',
-    rating: 4.7,
-    reviews: 203,
-    seller: 'FitTech',
-    category: 'Electronics'
-  },
-  {
-    id: '4',
-    name: 'Artisan Coffee Beans',
-    price: 24.99,
-    image: 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=400&h=400&fit=crop',
-    rating: 4.9,
-    reviews: 67,
-    seller: 'Bean Roasters',
-    category: 'Food'
-  },
-  {
-    id: '5',
-    name: 'Modern Desk Lamp',
-    price: 89.99,
-    image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=400&h=400&fit=crop',
-    rating: 4.5,
-    reviews: 34,
-    seller: 'Home Decor Plus',
-    category: 'Home & Garden'
-  },
-  {
-    id: '6',
-    name: 'Running Shoes',
-    price: 129.99,
-    originalPrice: 159.99,
-    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop',
-    rating: 4.4,
-    reviews: 128,
-    seller: 'SportZone',
-    category: 'Sports'
-  }
+  { id: '1', name: 'Premium Wireless Headphones', price: 299.99, originalPrice: 399.99, image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop', rating: 4.8, reviews: 152, seller: 'TechGear Pro', category: 'Electronics' },
+  { id: '2', name: 'Organic Cotton T-Shirt', price: 29.99, image: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=400&fit=crop', rating: 4.6, reviews: 89, seller: 'EcoWear', category: 'Fashion' },
+  { id: '3', name: 'Smart Fitness Watch', price: 199.99, originalPrice: 249.99, image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop', rating: 4.7, reviews: 203, seller: 'FitTech', category: 'Electronics' },
+  { id: '4', name: 'Artisan Coffee Beans', price: 24.99, image: 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=400&h=400&fit=crop', rating: 4.9, reviews: 67, seller: 'Bean Roasters', category: 'Food' },
+  { id: '5', name: 'Modern Desk Lamp', price: 89.99, image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=400&h=400&fit=crop', rating: 4.5, reviews: 34, seller: 'Home Decor Plus', category: 'Home & Garden' },
+  { id: '6', name: 'Running Shoes', price: 129.99, originalPrice: 159.99, image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop', rating: 4.4, reviews: 128, seller: 'SportZone', category: 'Sports' }
 ];
 
 const categories = ['Electronics', 'Fashion', 'Home & Garden', 'Sports', 'Food', 'Books'];
@@ -86,45 +30,66 @@ const priceRanges = [
 ];
 
 const Products = () => {
-  const [products, setProducts] = useState(mockProducts);
-  const [searchTerm, setSearchTerm] = useState('');
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const initialSearch = params.get('search') || '';
+
+  const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedPriceRange, setSelectedPriceRange] = useState<string>('');
   const [sortBy, setSortBy] = useState('featured');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [showFilters, setShowFilters] = useState(false);
 
+  // Load products from API
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : data.items;
+        setAllProducts(items.map((p: any) => ({
+          id: p._id || p.id,
+          name: p.name,
+          price: p.price,
+          image: p.image,
+          rating: p.rating ?? 0,
+          reviews: p.reviews ?? 0,
+          seller: p.sellerId || 'Seller',
+          category: p.category || 'General'
+        })));
+      } catch (e) {
+        setAllProducts(mockProducts);
+      }
+    })();
+  }, []);
+
   // Filter and search logic
   useEffect(() => {
-    let filtered = mockProducts;
+    let filtered = [...allProducts];
 
-    // Search filter
     if (searchTerm) {
+      const q = searchTerm.toLowerCase();
       filtered = filtered.filter(product =>
-        product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.seller.toLowerCase().includes(searchTerm.toLowerCase())
+        product.name.toLowerCase().includes(q) ||
+        product.category.toLowerCase().includes(q) ||
+        (product.seller || '').toLowerCase().includes(q)
       );
     }
 
-    // Category filter
     if (selectedCategories.length > 0) {
-      filtered = filtered.filter(product =>
-        selectedCategories.includes(product.category)
-      );
+      filtered = filtered.filter(product => selectedCategories.includes(product.category));
     }
 
-    // Price range filter
     if (selectedPriceRange) {
       const range = priceRanges.find(r => r.label === selectedPriceRange);
       if (range) {
-        filtered = filtered.filter(product =>
-          product.price >= range.min && product.price <= range.max
-        );
+        filtered = filtered.filter(product => product.price >= range.min && product.price <= range.max);
       }
     }
 
-    // Sort products
     switch (sortBy) {
       case 'price-low':
         filtered.sort((a, b) => a.price - b.price);
@@ -136,15 +101,13 @@ const Products = () => {
         filtered.sort((a, b) => b.rating - a.rating);
         break;
       case 'newest':
-        // Would normally sort by date
         break;
       default:
-        // Featured/default order
         break;
     }
 
     setProducts(filtered);
-  }, [searchTerm, selectedCategories, selectedPriceRange, sortBy]);
+  }, [allProducts, searchTerm, selectedCategories, selectedPriceRange, sortBy]);
 
   const handleCategoryChange = (category: string, checked: boolean) => {
     if (checked) {
@@ -291,7 +254,6 @@ const Products = () => {
 
           {/* Products Grid */}
           <div className="flex-1">
-            {/* Active Filters */}
             {(selectedCategories.length > 0 || selectedPriceRange || searchTerm) && (
               <div className="flex flex-wrap gap-2 mb-6">
                 {searchTerm && (
@@ -315,11 +277,10 @@ const Products = () => {
             {/* Results Count */}
             <div className="flex justify-between items-center mb-6">
               <p className="text-muted-foreground">
-                Showing {products.length} of {mockProducts.length} products
+                Showing {products.length} of {allProducts.length} products
               </p>
             </div>
 
-            {/* Products */}
             {products.length > 0 ? (
               <div className={`grid gap-6 ${
                 viewMode === 'grid' 

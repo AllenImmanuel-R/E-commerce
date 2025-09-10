@@ -1,18 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ArrowRight, Star, ShoppingBag, Users, Shield } from 'lucide-react';
 import ProductCard from '@/components/ProductCard';
 
-// Mock data - replace with API calls
-const featuredProducts = [
+// Fallback mock (used only if API fails)
+const fallbackProducts = [
   {
     id: '1',
     name: 'Premium Wireless Headphones',
     price: 299.99,
-    originalPrice: 399.99,
     image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop',
     rating: 4.8,
     reviews: 152,
@@ -33,7 +31,6 @@ const featuredProducts = [
     id: '3',
     name: 'Smart Fitness Watch',
     price: 199.99,
-    originalPrice: 249.99,
     image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop',
     rating: 4.7,
     reviews: 203,
@@ -60,86 +57,46 @@ const categories = [
 ];
 
 const Home = () => {
+  const [products, setProducts] = useState<any[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : data.items;
+        setProducts(
+          items.slice(0, 8).map((p: any) => ({
+            id: p._id || p.id,
+            name: p.name,
+            price: p.price,
+            image: p.image,
+            rating: p.rating ?? 0,
+            reviews: p.reviews ?? 0,
+            seller: p.sellerId || 'Seller',
+            category: p.category || 'General'
+          }))
+        );
+      } catch {
+        setProducts(fallbackProducts);
+      }
+    })();
+  }, []);
+
   return (
     <div className="min-h-screen">
-      {/* Hero Section */}
-      <section className="bg-gradient-hero py-16 lg:py-24">
+      {/* Categories - moved to top */}
+      <section className="py-8 lg:py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center text-white">
-            <Badge variant="secondary" className="mb-4 bg-white/20 text-white border-white/30">
-              New Platform Launch
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold mb-6 leading-tight">
-              Discover Amazing Products
-              <br />
-              <span className="text-white/90">From Trusted Sellers</span>
-            </h1>
-            <p className="text-xl text-white/80 mb-8 max-w-2xl mx-auto">
-              Join thousands of buyers and sellers in our marketplace. Find unique products, 
-              great deals, and build your business with confidence.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link to="/products">
-                <Button size="lg" className="bg-white text-primary hover:bg-white/90 font-semibold">
-                  Shop Now
-                  <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </Link>
-              <Link to="/register">
-                <Button 
-                  size="lg" 
-                  variant="outline" 
-                  className="border-white/30 text-white hover:bg-white/10 font-semibold"
-                >
-                  Start Selling
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats Section */}
-      <section className="py-16 bg-card">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-            <div className="flex flex-col items-center">
-              <div className="bg-primary/10 p-4 rounded-full mb-4">
-                <ShoppingBag className="h-8 w-8 text-primary" />
-              </div>
-              <h3 className="text-3xl font-bold text-foreground">10,000+</h3>
-              <p className="text-muted-foreground">Products Available</p>
-            </div>
-            <div className="flex flex-col items-center">
-              <div className="bg-secondary/10 p-4 rounded-full mb-4">
-                <Users className="h-8 w-8 text-secondary" />
-              </div>
-              <h3 className="text-3xl font-bold text-foreground">5,000+</h3>
-              <p className="text-muted-foreground">Active Sellers</p>
-            </div>
-            <div className="flex flex-col items-center">
-              <div className="bg-success/10 p-4 rounded-full mb-4">
-                <Shield className="h-8 w-8 text-success" />
-              </div>
-              <h3 className="text-3xl font-bold text-foreground">99.9%</h3>
-              <p className="text-muted-foreground">Secure Transactions</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Categories Section */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-foreground mb-4">Shop by Category</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Explore our wide range of categories and find exactly what you're looking for
-            </p>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl lg:text-3xl font-bold text-foreground">Shop by Category</h2>
+            <Link to="/products">
+              <Button variant="outline" size="sm">View All</Button>
+            </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {categories.map((category) => (
-              <Link key={category.name} to={`/products?category=${category.name.toLowerCase()}`}>
+              <Link key={category.name} to={`/products?category=${encodeURIComponent(category.name)}`}>
                 <Card className="group hover:shadow-hover transition-all duration-300 cursor-pointer">
                   <CardContent className="p-0">
                     <div className="relative overflow-hidden rounded-t-lg">
@@ -165,23 +122,20 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Featured Products */}
-      <section className="py-16 bg-muted/30">
+      {/* Featured / New Arrivals */}
+      <section className="py-8 lg:py-12 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center mb-12">
+          <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-3xl font-bold text-foreground mb-4">Featured Products</h2>
-              <p className="text-muted-foreground">Hand-picked products from our top sellers</p>
+              <h2 className="text-2xl lg:text-3xl font-bold text-foreground">Latest Products</h2>
+              <p className="text-muted-foreground">Browse hand-picked items from our sellers</p>
             </div>
             <Link to="/products">
-              <Button variant="outline">
-                View All
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
+              <Button variant="outline">See More</Button>
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredProducts.map((product) => (
+            {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>

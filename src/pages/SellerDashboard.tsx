@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Package, DollarSign, Users, TrendingUp, Plus, Edit, Trash2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,34 +10,13 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 
-// Mock data - replace with API calls
+// Mock stats - replace with API calls
 const stats = {
   totalProducts: 24,
   totalSales: 5420.50,
   totalOrders: 142,
   conversionRate: 3.2
 };
-
-const products = [
-  {
-    id: '1',
-    name: 'Premium Wireless Headphones',
-    price: 299.99,
-    stock: 15,
-    sold: 45,
-    status: 'active',
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=100&h=100&fit=crop'
-  },
-  {
-    id: '2',
-    name: 'Modern Desk Lamp',
-    price: 89.99,
-    stock: 8,
-    sold: 23,
-    status: 'active',
-    image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=100&h=100&fit=crop'
-  }
-];
 
 const orders = [
   {
@@ -62,6 +41,66 @@ const SellerDashboard = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [showAddProduct, setShowAddProduct] = useState(false);
+  const [productName, setProductName] = useState('');
+  const [productPrice, setProductPrice] = useState<number | ''>('');
+  const [productDescription, setProductDescription] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [myProducts, setMyProducts] = useState<any[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+
+  const getAuthHeader = () => {
+    const token = localStorage.getItem('auth_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
+  const fetchProducts = async () => {
+    setIsLoadingProducts(true);
+    try {
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      const items = Array.isArray(data) ? data : data.items;
+      const sellerId = user?._id || user?.id;
+      setMyProducts(items.filter((p: any) => (p.sellerId === (user?.id || user?._id))));
+    } catch (e) {
+      console.error('Failed to load products', e);
+    } finally {
+      setIsLoadingProducts(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImagePreview(URL.createObjectURL(file));
+    const form = new FormData();
+    form.append('image', file);
+    setIsUploading(true);
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { ...getAuthHeader() },
+        body: form,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || 'Upload failed');
+      }
+      const data = await res.json();
+      setImageUrl(data.url);
+    } catch (err) {
+      console.error(err);
+      setImageUrl(null);
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -113,7 +152,7 @@ const SellerDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Total Products</p>
-                <p className="text-2xl font-bold">{stats.totalProducts}</p>
+                <p className="text-2xl font-bold">{myProducts.length}</p>
               </div>
             </CardContent>
           </Card>
@@ -197,8 +236,8 @@ const SellerDashboard = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {products.slice(0, 3).map((product) => (
-                      <div key={product.id} className="flex items-center space-x-4">
+                    {myProducts.slice(0, 3).map((product) => (
+                      <div key={product._id || product.id} className="flex items-center space-x-4">
                         <img 
                           src={product.image} 
                           alt={product.name}
@@ -206,7 +245,7 @@ const SellerDashboard = () => {
                         />
                         <div className="flex-1">
                           <p className="font-medium">{product.name}</p>
-                          <p className="text-sm text-muted-foreground">{product.sold} sold</p>
+                          <p className="text-sm text-muted-foreground">{product.reviews || 0} reviews</p>
                         </div>
                         <p className="font-medium">${product.price}</p>
                       </div>
@@ -230,53 +269,51 @@ const SellerDashboard = () => {
                 </div>
               </CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Product</TableHead>
-                      <TableHead>Price</TableHead>
-                      <TableHead>Stock</TableHead>
-                      <TableHead>Sold</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {products.map((product) => (
-                      <TableRow key={product.id}>
-                        <TableCell className="flex items-center space-x-3">
-                          <img 
-                            src={product.image} 
-                            alt={product.name}
-                            className="w-10 h-10 object-cover rounded"
-                          />
-                          <span className="font-medium">{product.name}</span>
-                        </TableCell>
-                        <TableCell>${product.price}</TableCell>
-                        <TableCell>{product.stock}</TableCell>
-                        <TableCell>{product.sold}</TableCell>
-                        <TableCell>
-                          <Badge className={getStatusColor(product.status)}>
-                            {product.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex space-x-2">
-                            <Button variant="ghost" size="sm">
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm">
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
+                {isLoadingProducts ? (
+                  <p className="text-sm text-muted-foreground">Loading products...</p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Product</TableHead>
+                        <TableHead>Price</TableHead>
+                        <TableHead>Stock</TableHead>
+                        <TableHead>Rating</TableHead>
+                        <TableHead>Actions</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {myProducts.map((product) => (
+                        <TableRow key={product._id || product.id}>
+                          <TableCell className="flex items-center space-x-3">
+                            <img 
+                              src={product.image} 
+                              alt={product.name}
+                              className="w-10 h-10 object-cover rounded"
+                            />
+                            <span className="font-medium">{product.name}</span>
+                          </TableCell>
+                          <TableCell>${product.price}</TableCell>
+                          <TableCell>{product.stockCount ?? '-'}</TableCell>
+                          <TableCell>{product.rating ?? 0}</TableCell>
+                          <TableCell>
+                            <div className="flex space-x-2">
+                              <Button variant="ghost" size="sm">
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm">
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -355,20 +392,55 @@ const SellerDashboard = () => {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="productName">Product Name</Label>
-                  <Input id="productName" placeholder="Enter product name" />
+                  <Input id="productName" placeholder="Enter product name" value={productName} onChange={(e) => setProductName(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="productPrice">Price</Label>
-                  <Input id="productPrice" type="number" placeholder="0.00" />
+                  <Input id="productPrice" type="number" placeholder="0.00" value={productPrice} onChange={(e) => setProductPrice(Number(e.target.value))} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="productDescription">Description</Label>
-                  <Textarea id="productDescription" placeholder="Product description" />
+                  <Textarea id="productDescription" placeholder="Product description" value={productDescription} onChange={(e) => setProductDescription(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="productImage">Product Image</Label>
+                  <Input id="productImage" type="file" accept="image/*" onChange={handleFileChange} />
+                  {imagePreview && (
+                    <img src={imagePreview} alt="Preview" className="w-full h-40 object-cover rounded" />
+                  )}
+                  {isUploading && <p className="text-sm text-muted-foreground">Uploading...</p>}
+                  {imageUrl && <p className="text-sm">Uploaded: {imageUrl}</p>}
                 </div>
                 <div className="flex space-x-2">
                   <Button 
-                    onClick={() => setShowAddProduct(false)}
+                    onClick={async () => {
+                      if (!productName || !productPrice || !imageUrl) return;
+                      const res = await fetch('/api/products', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+                        body: JSON.stringify({
+                          name: productName,
+                          price: Number(productPrice),
+                          image: imageUrl,
+                          stockCount: 0,
+                          category: 'General'
+                        })
+                      });
+                      if (res.ok) {
+                        setShowAddProduct(false);
+                        setProductName('');
+                        setProductPrice('');
+                        setProductDescription('');
+                        setImageUrl(null);
+                        setImagePreview(null);
+                        fetchProducts();
+                      } else {
+                        const err = await res.json().catch(() => ({}));
+                        console.error('Add product failed', err);
+                      }
+                    }}
                     className="flex-1"
+                    disabled={!productName || !productPrice || !imageUrl}
                   >
                     Add Product
                   </Button>

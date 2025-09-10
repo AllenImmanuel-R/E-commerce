@@ -27,19 +27,29 @@ const ProductCard = ({ product, viewMode = 'grid' }: ProductCardProps) => {
   const { addToCart } = useCart();
   const { toast } = useToast();
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
-    addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      image: product.image,
-      sellerId: product.seller
-    });
-    toast({
-      title: "Added to cart",
-      description: `${product.name} has been added to your cart.`,
-    });
+    try {
+      await addToCart({
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.image,
+        sellerId: product.seller
+      });
+      toast({
+        title: "Added to cart",
+        description: `${product.name} has been added to your cart.`,
+      });
+    } catch (err: any) {
+      if (err?.message === 'AUTH_REQUIRED') {
+        toast({
+          title: 'Login required',
+          description: 'Please log in to add items to your cart.',
+          variant: 'destructive'
+        });
+      }
+    }
   };
 
   const discount = product.originalPrice 

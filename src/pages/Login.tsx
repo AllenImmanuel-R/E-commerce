@@ -15,7 +15,7 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -43,23 +43,31 @@ const Login = () => {
 
   const handleDemoLogin = async (role: 'buyer' | 'seller') => {
     const demoEmail = role === 'seller' ? 'seller@demo.com' : 'buyer@demo.com';
+    const demoPassword = 'demo123';
     setEmail(demoEmail);
-    setPassword('demo123');
-    
+    setPassword(demoPassword);
+    setIsLoading(true);
+
     try {
-      await login(demoEmail, 'demo123');
-      toast({
-        title: "Demo login successful!",
-        description: `Logged in as demo ${role}.`,
-      });
-      navigate(role === 'seller' ? '/seller-dashboard' : '/buyer-dashboard');
-    } catch (error) {
-      toast({
-        title: "Demo login failed",
-        description: "Please try again.",
-        variant: "destructive",
-      });
+      // Try to login first
+      await login(demoEmail, demoPassword);
+    } catch {
+      // If login fails, auto-register then login
+      try {
+        await register(demoEmail, demoPassword, role === 'seller' ? 'Demo Seller' : 'Demo Buyer', role);
+      } catch (e) {
+        // If register reports conflict, try login again
+        try { await login(demoEmail, demoPassword); } catch (e2) { throw e2; }
+      }
+    } finally {
+      setIsLoading(false);
     }
+
+    toast({
+      title: "Demo login successful!",
+      description: `Logged in as demo ${role}.`,
+    });
+    navigate(role === 'seller' ? '/seller-dashboard' : '/buyer-dashboard');
   };
 
   return (

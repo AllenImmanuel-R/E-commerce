@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart, User, Search, Menu, X, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,11 +9,20 @@ import { useCart } from '@/contexts/CartContext';
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [q, setQ] = useState('');
   const { user, logout } = useAuth();
   const { state: cartState } = useCart();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const isActive = (path: string) => location.pathname === path;
+
+  const submitSearch = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('search', q.trim());
+    navigate(`/products?${params.toString()}`);
+  };
 
   return (
     <nav className="bg-card border-b border-border shadow-card sticky top-0 z-50">
@@ -48,15 +57,17 @@ const Navbar = () => {
           </div>
 
           {/* Search Bar */}
-          <div className="hidden md:flex flex-1 max-w-md mx-8">
+          <form className="hidden md:flex flex-1 max-w-md mx-8" onSubmit={submitSearch}>
             <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input 
                 placeholder="Search products..." 
                 className="pl-10 bg-muted/50 border-muted-dark focus:bg-card"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
               />
             </div>
-          </div>
+          </form>
 
           {/* User Actions */}
           <div className="flex items-center space-x-4">
@@ -125,6 +136,9 @@ const Navbar = () => {
                 <Input 
                   placeholder="Search products..." 
                   className="pl-10 bg-muted/50 border-muted-dark"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') submitSearch(); }}
                 />
               </div>
               <Link 
