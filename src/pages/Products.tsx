@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Search, Filter, Grid, List, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,17 +31,21 @@ const priceRanges = [
 
 const Products = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
   const initialSearch = params.get('search') || '';
+  const initialCategory = params.get('category') || '';
 
   const [allProducts, setAllProducts] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState(initialSearch);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(initialCategory ? [initialCategory] : []);
   const [selectedPriceRange, setSelectedPriceRange] = useState<string>('');
   const [sortBy, setSortBy] = useState('featured');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [showFilters, setShowFilters] = useState(false);
+  const [suggestions, setSuggestions] = useState<Array<{ id?: string; label: string; type: 'product' | 'category' }>>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   // Load products from API
   useEffect(() => {
@@ -65,6 +69,15 @@ const Products = () => {
       }
     })();
   }, []);
+
+  // Keep searchTerm in sync with URL param changes (e.g., from navbar)
+  useEffect(() => {
+    const sp = new URLSearchParams(location.search);
+    const urlSearch = sp.get('search') || '';
+    setSearchTerm(urlSearch);
+    const urlCategory = sp.get('category') || '';
+    setSelectedCategories(urlCategory ? [urlCategory] : []);
+  }, [location.search]);
 
   // Filter and search logic
   useEffect(() => {
@@ -141,9 +154,69 @@ const Products = () => {
             <Input
               placeholder="Search products, categories, or sellers..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setSearchTerm(value);
+                const q = value.trim().toLowerCase();
+                if (!q) {
+                  setSuggestions([]);
+                  setShowSuggestions(false);
+                  return;
+                }
+                const productMatches = allProducts
+                  .filter(p => p.name?.toLowerCase().includes(q))
+                  .slice(0, 5)
+                  .map((p) => ({ id: p.id, label: p.name, type: 'product' as const }));
+                const categoryMatches = categories
+                  .filter(c => c.toLowerCase().includes(q))
+                  .slice(0, 3)
+                  .map((c) => ({ label: c, type: 'category' as const }));
+                // de-duplicate by label
+                const seen = new Set<string>();
+                const merged = [...productMatches, ...categoryMatches].filter(s => {
+                  if (seen.has(s.label)) return false;
+                  seen.add(s.label);
+                  return true;
+                });
+                setSuggestions(merged);
+                setShowSuggestions(true);
+              }}
               className="pl-10"
+              onFocus={() => setShowSuggestions(suggestions.length > 0)}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 120)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const sp = new URLSearchParams(location.search);
+                  if (searchTerm.trim()) sp.set('search', searchTerm.trim()); else sp.delete('search');
+                  navigate({ pathname: '/products', search: sp.toString() });
+                }
+              }}
             />
+            {showSuggestions && suggestions.length > 0 && (
+              <div className="absolute z-50 mt-2 left-0 right-0 bg-card border border-border rounded-md shadow-lg overflow-hidden">
+                {suggestions.map((s, idx) => (
+                  <button
+                    key={`${s.label}-${idx}`}
+                    className="w-full text-left px-3 py-2 hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setSearchTerm(s.label);
+                      if (s.type === 'category') {
+                        // toggle category filter to this one only
+                        setSelectedCategories([s.label]);
+                      }
+                      setShowSuggestions(false);
+                      const sp = new URLSearchParams(location.search);
+                      sp.set('search', s.label);
+                      navigate({ pathname: '/products', search: sp.toString() });
+                    }}
+                  >
+                    <span className="text-xs uppercase text-muted-foreground">{s.type}</span>
+                    <span className="truncate">{s.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Controls */}

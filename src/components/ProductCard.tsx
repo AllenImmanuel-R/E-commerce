@@ -7,7 +7,7 @@ import { useCart } from '@/contexts/CartContext';
 import { useToast } from '@/hooks/use-toast';
 
 interface Product {
-  id: string;
+  id: string; // maps to Mongo _id
   name: string;
   price: number;
   originalPrice?: number;

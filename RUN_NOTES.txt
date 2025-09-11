@@ -1,0 +1,38 @@
+Project: Pixel Shelf (Vite + React + TypeScript + Express + MongoDB)
+
+Prerequisites
+- Node.js 18+ and npm
+- MongoDB running locally (or Atlas URI)
+
+Setup (first time)
+1) Clone and enter
+   git clone <your-repo-url>
+   cd pixel-shelf-project
+
+2) Create .env in the project root
+   MONGODB_URI=mongodb://127.0.0.1:27017/pixel_shelf
+   JWT_SECRET=please-change-me
+   PORT=3001
+   (If using Atlas, paste your mongodb+srv:// URI instead of the local one.)
+
+3) Install dependencies
+   npm install
+
+4) Seed demo data (demo users, 20 products per category, reviews)
+   npm run seed
+
+Run (development)
+- Start API and frontend together
+  npm run dev:full
+
+Addresses
+- Frontend: http://localhost:8080
+- API health: http://localhost:3001/health
+
+Demo accounts
+- Seller: seller@demo.com / demo123
+- Buyer:  buyer@demo.com / demo123
+
+Troubleshooting
+- If port 8080 is busy, close the other app or use the URL Vite prints.
+- If MongoDB isn’t local, set MONGODB_URI in .env to your Atlas string, then rerun: npm run seed and npm run dev:full

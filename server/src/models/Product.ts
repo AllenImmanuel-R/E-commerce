@@ -9,6 +9,14 @@ export type ProductDoc = mongoose.Document & {
   sellerId: string;
   category: string;
   stockCount: number;
+  description?: string;
+  tags?: string[];
+  reviewDetails?: Array<{
+    user: string;
+    rating: number;
+    comment: string;
+    createdAt: Date;
+  }>;
 };
 
 const ProductSchema = new Schema<ProductDoc>({
@@ -20,6 +28,14 @@ const ProductSchema = new Schema<ProductDoc>({
   sellerId: { type: String, required: true },
   category: { type: String, required: true },
   stockCount: { type: Number, required: true },
+  description: { type: String },
+  tags: [{ type: String }],
+  reviewDetails: [{
+    user: { type: String, required: true },
+    rating: { type: Number, required: true },
+    comment: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now },
+  }],
 }, { timestamps: true });
 
 export const ProductModel = mongoose.model<ProductDoc>('Product', ProductSchema);

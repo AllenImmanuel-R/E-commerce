@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingCart, User, Search, Menu, X, Store } from 'lucide-react';
+import { ShoppingCart, User, Search, Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +14,13 @@ const Navbar = () => {
   const { state: cartState } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
+  const [suggestions, setSuggestions] = useState<Array<{ id?: string; label: string; type: 'product' | 'category' }>>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  useEffect(() => {
+    // close suggestions on route change
+    setShowSuggestions(false);
+  }, [location.pathname]);
 
   const isActive = (path: string) => location.pathname === path;
 
@@ -30,14 +37,19 @@ const Navbar = () => {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2">
-            <Store className="h-8 w-8 text-primary" />
+            <img
+              src="/logo.png"
+              alt="Pichavaram"
+              className="h-8 w-8 object-contain"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+            />
             <span className="text-xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-              ShopHub
+              Pichavaram
             </span>
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden md:flex items-center space-x-8 ml-6">
             <Link 
               to="/" 
               className={`text-sm font-medium hover:text-primary transition-colors ${
@@ -64,8 +76,60 @@ const Navbar = () => {
                 placeholder="Search products..." 
                 className="pl-10 bg-muted/50 border-muted-dark focus:bg-card"
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setQ(value);
+                  const ql = value.trim().toLowerCase();
+                  if (!ql) { setSuggestions([]); setShowSuggestions(false); return; }
+                  // fetch product list for suggestions
+                  fetch('/api/products')
+                    .then(r => r.json())
+                    .then((data) => {
+                      const items = Array.isArray(data) ? data : data.items;
+                      const prods = (items || [])
+                        .filter((p: any) => p?.name?.toLowerCase().includes(ql))
+                        .slice(0, 5)
+                        .map((p: any) => ({ id: p._id || p.id, label: p.name, type: 'product' as const }));
+                      const cats = ['Electronics','Fashion','Home & Garden','Sports','Food','Books']
+                        .filter(c => c.toLowerCase().includes(ql))
+                        .slice(0, 3)
+                        .map(c => ({ label: c, type: 'category' as const }));
+                      const seen = new Set<string>();
+                      const merged = [...prods, ...cats].filter(s => {
+                        if (seen.has(s.label)) return false;
+                        seen.add(s.label);
+                        return true;
+                      });
+                      setSuggestions(merged);
+                      setShowSuggestions(true);
+                    }).catch(() => {
+                      setSuggestions([]);
+                    });
+                }}
+                onFocus={() => setShowSuggestions(suggestions.length > 0)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 120)}
               />
+              {showSuggestions && suggestions.length > 0 && (
+                <div className="absolute z-50 mt-2 left-0 right-0 bg-card border border-border rounded-md shadow-lg overflow-hidden">
+                  {suggestions.map((s, idx) => (
+                    <button
+                      key={`${s.label}-${idx}`}
+                      className="w-full text-left px-3 py-2 hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setQ(s.label);
+                        setShowSuggestions(false);
+                        const params = new URLSearchParams();
+                        params.set('search', s.label);
+                        navigate(`/products?${params.toString()}`);
+                      }}
+                    >
+                      <span className="text-xs uppercase text-muted-foreground">{s.type}</span>
+                      <span className="truncate">{s.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </form>
 

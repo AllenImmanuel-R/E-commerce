@@ -13,7 +13,8 @@
     "server:build": "tsc -p tsconfig.server.json",
     "server:start": "node dist-server/index.js",
     "seed": "tsx server/src/scripts/seed.ts",
-    "dev:full": "concurrently \"npm run server:dev\" \"npm run dev\""
+    "dev:full": "concurrently \"npm run server:dev\" \"npm run dev\"",
+    "reset:db": "tsx server/src/scripts/reset.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

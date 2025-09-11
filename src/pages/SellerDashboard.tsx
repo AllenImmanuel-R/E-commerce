@@ -10,32 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 
-// Mock stats - replace with API calls
-const stats = {
-  totalProducts: 24,
-  totalSales: 5420.50,
-  totalOrders: 142,
-  conversionRate: 3.2
-};
-
-const orders = [
-  {
-    id: 'ORD-001',
-    customer: 'John Doe',
-    product: 'Premium Wireless Headphones',
-    amount: 299.99,
-    status: 'shipped',
-    date: '2024-01-15'
-  },
-  {
-    id: 'ORD-002',
-    customer: 'Jane Smith',
-    product: 'Modern Desk Lamp',
-    amount: 89.99,
-    status: 'processing',
-    date: '2024-01-14'
-  }
-];
+// live data will be fetched from APIs
 
 const SellerDashboard = () => {
   const { user, logout } = useAuth();
@@ -49,6 +24,8 @@ const SellerDashboard = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [myProducts, setMyProducts] = useState<any[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [stats, setStats] = useState({ totalProducts: 0, totalSales: 0, totalOrders: 0, conversionRate: 0 });
 
   const getAuthHeader = () => {
     const token = localStorage.getItem('auth_token');
@@ -61,8 +38,13 @@ const SellerDashboard = () => {
       const res = await fetch('/api/products');
       const data = await res.json();
       const items = Array.isArray(data) ? data : data.items;
-      const sellerId = user?._id || user?.id;
-      setMyProducts(items.filter((p: any) => (p.sellerId === (user?.id || user?._id))));
+      const sellerId = (user as any)?._id || (user as any)?.id;
+      const mine = (items || []).filter((p: any) => (p.sellerId === sellerId));
+      setMyProducts(mine);
+      setStats((s) => ({
+        ...s,
+        totalProducts: mine.length,
+      }));
     } catch (e) {
       console.error('Failed to load products', e);
     } finally {
@@ -70,8 +52,38 @@ const SellerDashboard = () => {
     }
   };
 
+  const fetchOrders = async () => {
+    try {
+      const sellerId = (user as any)?._id || (user as any)?.id;
+      if (!sellerId) return;
+      const res = await fetch(`/api/orders/user/${sellerId}`, { headers: { ...getAuthHeader() } });
+      const data = await res.json();
+      const items = Array.isArray(data) ? data : [];
+      setOrders(items);
+      const totals = items.reduce((acc: any, o: any) => {
+        acc.total += o.total || 0;
+        return acc;
+      }, { total: 0 });
+      setStats((s) => ({
+        ...s,
+        totalOrders: items.length,
+        totalSales: totals.total,
+        conversionRate: mineConversionRate(items.length, myProducts.length)
+      }));
+    } catch (e) {
+      console.error('Failed to load orders', e);
+    }
+  };
+
+  const mineConversionRate = (ordersCount: number, productsCount: number) => {
+    if (!productsCount) return 0;
+    const rate = (ordersCount / (productsCount * 10)) * 100;
+    return Math.round(rate * 10) / 10;
+  };
+
   useEffect(() => {
     fetchProducts();
+    fetchOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
@@ -215,12 +227,12 @@ const SellerDashboard = () => {
                     {orders.slice(0, 3).map((order) => (
                       <div key={order.id} className="flex items-center justify-between">
                         <div>
-                          <p className="font-medium">{order.id}</p>
-                          <p className="text-sm text-muted-foreground">{order.customer}</p>
+                          <p className="font-medium">{order._id || order.id}</p>
+                          <p className="text-sm text-muted-foreground">{order.userId}</p>
                         </div>
                         <div className="text-right">
-                          <p className="font-medium">${order.amount}</p>
-                          <Badge className={getStatusColor(order.status)}>
+                          <p className="font-medium">${order.total?.toFixed ? order.total.toFixed(2) : order.total}</p>
+                          <Badge className={getStatusColor(order.status || 'pending')}>
                             {order.status}
                           </Badge>
                         </div>
@@ -339,17 +351,17 @@ const SellerDashboard = () => {
                   </TableHeader>
                   <TableBody>
                     {orders.map((order) => (
-                      <TableRow key={order.id}>
-                        <TableCell className="font-medium">{order.id}</TableCell>
-                        <TableCell>{order.customer}</TableCell>
-                        <TableCell>{order.product}</TableCell>
-                        <TableCell>${order.amount}</TableCell>
+                      <TableRow key={order._id || order.id}>
+                        <TableCell className="font-medium">{order._id || order.id}</TableCell>
+                        <TableCell>{order.userId}</TableCell>
+                        <TableCell>{order.items?.map((it: any) => it.name).join(', ')}</TableCell>
+                        <TableCell>${order.total?.toFixed ? order.total.toFixed(2) : order.total}</TableCell>
                         <TableCell>
-                          <Badge className={getStatusColor(order.status)}>
-                            {order.status}
+                          <Badge className={getStatusColor(order.status || 'pending')}>
+                            {order.status || 'pending'}
                           </Badge>
                         </TableCell>
-                        <TableCell>{order.date}</TableCell>
+                        <TableCell>{new Date(order.createdAt).toLocaleDateString()}</TableCell>
                         <TableCell>
                           <Button variant="outline" size="sm">
                             View Details
