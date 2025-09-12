@@ -100,7 +100,7 @@ const Cart = () => {
                         Sold by {item.sellerId}
                       </p>
                       <p className="text-lg font-bold text-price mt-2">
-                        ${item.price.toFixed(2)}
+                        ₹{item.price.toFixed(2)}
                       </p>
                     </div>
 
@@ -126,7 +126,7 @@ const Cart = () => {
 
                     <div className="text-right">
                       <p className="font-bold text-lg">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        ₹{(item.price * item.quantity).toFixed(2)}
                       </p>
                       <Button
                         variant="ghost"
@@ -181,7 +181,7 @@ const Cart = () => {
                   
                   <div className="flex justify-between text-lg font-bold">
                     <span>Total</span>
-                    <span className="text-price">${total.toFixed(2)}</span>
+                    <span className="text-price">₹{total.toFixed(2)}</span>
                   </div>
                 </div>
 

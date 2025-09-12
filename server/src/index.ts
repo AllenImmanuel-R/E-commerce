@@ -8,6 +8,7 @@ import productsRouter from './routes/products';
 import ordersRouter from './routes/orders';
 import uploadRouter from './routes/upload';
 import cartRouter from './routes/cart';
+import usersRouter from './routes/users';
 import { errorHandler, notFound } from './middleware/errors';
 
 const app = express();
@@ -24,6 +25,7 @@ app.use('/products', productsRouter);
 app.use('/orders', ordersRouter);
 app.use('/upload', uploadRouter);
 app.use('/cart', cartRouter);
+app.use('/users', usersRouter);
 app.use('/uploads', express.static('server/uploads'));
 
 app.use(notFound);

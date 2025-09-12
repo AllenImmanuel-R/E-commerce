@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Package, Heart, User, CreditCard, Settings, ShoppingBag, Star, Truck } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Package, Heart, User, CreditCard, Settings, ShoppingBag, Star, Truck, ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -8,6 +9,8 @@ import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCart } from '@/contexts/CartContext';
+import { Link } from 'react-router-dom';
 
 // Mock data - replace with API calls
 const orders = [
@@ -65,7 +68,76 @@ const wishlistItems = [
 
 const BuyerDashboard = () => {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const { state: cartState } = useCart();
   const [activeTab, setActiveTab] = useState('orders');
+  const [orders, setOrders] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [userStats, setUserStats] = useState({
+    totalOrders: 12,
+    wishlistItems: wishlistItems.length,
+    totalSpent: 1249.00,
+    reviewsGiven: 8
+  });
+  
+  const fetchOrders = async () => {
+    if (!user) return;
+    setIsLoading(true);
+    try {
+  const userId = user?.id;
+      const res = await fetch(`/api/orders/user/${userId}`, { 
+        headers: { 
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('auth_token')}` 
+        } 
+      });
+      if (!res.ok) throw new Error('Failed to fetch orders');
+      const data = await res.json();
+      setOrders(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const fetchUserStats = async () => {
+    if (!user) return;
+    try {
+  const userId = user?.id;
+      const res = await fetch(`/api/users/stats/${userId}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('auth_token')}` 
+        }
+      });
+      if (!res.ok) throw new Error('Failed to fetch user stats');
+      const stats = await res.json();
+      setUserStats(stats);
+    } catch (error) {
+      console.error('Error fetching user statistics:', error);
+    }
+  };
+
+  useEffect(() => {
+    // Redirect to login when not authenticated
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    fetchOrders();
+    fetchUserStats();
+  }, [user]);
+  
+  // Format date to readable format
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    }).format(date);
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -122,7 +194,7 @@ const BuyerDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Total Orders</p>
-                <p className="text-2xl font-bold">12</p>
+                <p className="text-2xl font-bold">{userStats.totalOrders}</p>
               </div>
             </CardContent>
           </Card>
@@ -134,7 +206,7 @@ const BuyerDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Wishlist Items</p>
-                <p className="text-2xl font-bold">{wishlistItems.length}</p>
+                <p className="text-2xl font-bold">{userStats.wishlistItems}</p>
               </div>
             </CardContent>
           </Card>
@@ -146,7 +218,7 @@ const BuyerDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Total Spent</p>
-                <p className="text-2xl font-bold">$1,249</p>
+                <p className="text-2xl font-bold">${userStats.totalSpent.toFixed(2)}</p>
               </div>
             </CardContent>
           </Card>
@@ -158,7 +230,7 @@ const BuyerDashboard = () => {
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Reviews Given</p>
-                <p className="text-2xl font-bold">8</p>
+                <p className="text-2xl font-bold">{userStats.reviewsGiven}</p>
               </div>
             </CardContent>
           </Card>
@@ -168,7 +240,7 @@ const BuyerDashboard = () => {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="orders">Orders</TabsTrigger>
-            <TabsTrigger value="wishlist">Wishlist</TabsTrigger>
+            <TabsTrigger value="cart">Cart</TabsTrigger>
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
@@ -208,7 +280,7 @@ const BuyerDashboard = () => {
                             <div className="flex-1">
                               <p className="font-medium">{item.name}</p>
                               <p className="text-sm text-muted-foreground">
-                                Qty: {item.quantity} × ${item.price}
+                                Qty: {item.quantity} × ₹{item.price}
                               </p>
                             </div>
                           </div>
@@ -229,44 +301,62 @@ const BuyerDashboard = () => {
             </Card>
           </TabsContent>
 
-          {/* Wishlist Tab */}
-          <TabsContent value="wishlist" className="space-y-6">
+          {/* Cart Tab */}
+          <TabsContent value="cart" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>My Wishlist</CardTitle>
+                <CardTitle>Shopping Cart</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {wishlistItems.map((item) => (
-                    <div key={item.id} className="border border-border rounded-lg p-4">
-                      <img 
-                        src={item.image} 
-                        alt={item.name}
-                        className="w-full h-40 object-cover rounded-lg mb-4"
-                      />
-                      <h3 className="font-semibold mb-2">{item.name}</h3>
-                      <div className="flex items-center space-x-2 mb-2">
-                        <span className="font-bold text-price">${item.price}</span>
-                        {item.originalPrice && (
-                          <span className="text-sm text-muted-foreground line-through">
-                            ${item.originalPrice}
-                          </span>
-                        )}
+                <div className="space-y-4">
+                  {cartState?.items?.length > 0 ? (
+                    <>
+                      {cartState.items.map((item) => (
+                        <div key={item.id} className="flex items-center gap-4 py-4 border-b last:border-0">
+                          <div className="h-20 w-20 rounded-md overflow-hidden bg-secondary flex-shrink-0">
+                            <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <Link to={`/products/${item.id}`} className="font-medium hover:underline truncate block">{item.name}</Link>
+                            <p className="text-sm text-muted-foreground mt-1">Quantity: {item.quantity}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-medium">₹{item.price.toFixed(2)}</p>
+                            <p className="text-sm text-muted-foreground mt-1">Total: ₹{(item.price * item.quantity).toFixed(2)}</p>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="pt-4">
+                        <div className="flex justify-between items-center py-2">
+                          <span>Subtotal</span>
+                          <span className="font-medium">${cartState.total.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-2">
+                          <span>Shipping</span>
+                          <span>Calculated at checkout</span>
+                        </div>
+                        <Separator className="my-4" />
+                        <div className="flex justify-between items-center py-2">
+                          <span className="font-semibold">Total</span>
+                          <span className="font-semibold text-lg">${cartState.total.toFixed(2)}</span>
+                        </div>
+                        <div className="mt-6 flex flex-col gap-2">
+                          <Button asChild size="lg" className="w-full">
+                            <Link to="/checkout">Proceed to Checkout</Link>
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center space-x-1 mb-4">
-                        <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                        <span className="text-sm">{item.rating}</span>
-                      </div>
-                      <div className="flex space-x-2">
-                        <Button size="sm" className="flex-1" disabled={!item.inStock}>
-                          {item.inStock ? 'Add to Cart' : 'Out of Stock'}
-                        </Button>
-                        <Button variant="outline" size="sm">
-                          Remove
-                        </Button>
-                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-8">
+                      <ShoppingCart className="h-12 w-12 text-muted-foreground mb-4" />
+                      <h3 className="text-lg font-medium mb-1">Your cart is empty</h3>
+                      <p className="text-sm text-muted-foreground mb-4">Add items to your cart to see them here.</p>
+                      <Button asChild>
+                        <Link to="/products">Browse Products</Link>
+                      </Button>
                     </div>
-                  ))}
+                  )}
                 </div>
               </CardContent>
             </Card>

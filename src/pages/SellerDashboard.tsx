@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Package, DollarSign, Users, TrendingUp, Plus, Edit, Trash2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const SellerDashboard = () => {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [productName, setProductName] = useState('');
@@ -38,7 +40,7 @@ const SellerDashboard = () => {
       const res = await fetch('/api/products');
       const data = await res.json();
       const items = Array.isArray(data) ? data : data.items;
-      const sellerId = (user as any)?._id || (user as any)?.id;
+  const sellerId = (user as any)?.id;
       const mine = (items || []).filter((p: any) => (p.sellerId === sellerId));
       setMyProducts(mine);
       setStats((s) => ({
@@ -54,7 +56,7 @@ const SellerDashboard = () => {
 
   const fetchOrders = async () => {
     try {
-      const sellerId = (user as any)?._id || (user as any)?.id;
+  const sellerId = (user as any)?.id;
       if (!sellerId) return;
       const res = await fetch(`/api/orders/user/${sellerId}`, { headers: { ...getAuthHeader() } });
       const data = await res.json();
@@ -82,6 +84,11 @@ const SellerDashboard = () => {
   };
 
   useEffect(() => {
+    // Redirect to login when not authenticated
+    if (!user) {
+      navigate('/login');
+      return;
+    }
     fetchProducts();
     fetchOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,7 +266,7 @@ const SellerDashboard = () => {
                           <p className="font-medium">{product.name}</p>
                           <p className="text-sm text-muted-foreground">{product.reviews || 0} reviews</p>
                         </div>
-                        <p className="font-medium">${product.price}</p>
+                        <p className="font-medium">₹{product.price}</p>
                       </div>
                     ))}
                   </div>
@@ -305,7 +312,7 @@ const SellerDashboard = () => {
                             />
                             <span className="font-medium">{product.name}</span>
                           </TableCell>
-                          <TableCell>${product.price}</TableCell>
+                          <TableCell>₹{product.price}</TableCell>
                           <TableCell>{product.stockCount ?? '-'}</TableCell>
                           <TableCell>{product.rating ?? 0}</TableCell>
                           <TableCell>

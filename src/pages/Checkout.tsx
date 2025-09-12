@@ -333,7 +333,7 @@ const Checkout = () => {
                         <p className="text-xs text-muted-foreground">Qty: {item.quantity}</p>
                       </div>
                       <p className="text-sm font-medium">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        ₹{(item.price * item.quantity).toFixed(2)}
                       </p>
                     </div>
                   ))}
@@ -358,7 +358,7 @@ const Checkout = () => {
                   <Separator />
                   <div className="flex justify-between text-lg font-bold">
                     <span>Total</span>
-                    <span className="text-price">${total.toFixed(2)}</span>
+                    <span className="text-price">₹{total.toFixed(2)}</span>
                   </div>
                 </div>
 

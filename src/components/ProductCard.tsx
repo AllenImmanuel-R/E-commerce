@@ -100,10 +100,10 @@ const ProductCard = ({ product, viewMode = 'grid' }: ProductCardProps) => {
 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-lg font-bold text-price">${product.price}</span>
+                    <span className="text-lg font-bold text-price">₹{product.price}</span>
                     {product.originalPrice && (
                       <span className="text-sm text-muted-foreground line-through">
-                        ${product.originalPrice}
+                        ₹{product.originalPrice}
                       </span>
                     )}
                   </div>
@@ -168,10 +168,10 @@ const ProductCard = ({ product, viewMode = 'grid' }: ProductCardProps) => {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-lg font-bold text-price">${product.price}</span>
+              <span className="text-lg font-bold text-price">₹{product.price}</span>
               {product.originalPrice && (
                 <span className="text-sm text-muted-foreground line-through">
-                  ${product.originalPrice}
+                  ₹{product.originalPrice}
                 </span>
               )}
             </div>

@@ -17,21 +17,36 @@ router.post('/login', async (req, res) => {
 });
 
 router.post('/register', async (req, res) => {
-  const { email, name, role, password } = req.body as { email: string; name: string; role: 'buyer' | 'seller'; password: string };
-  if (!email || !password || !name || !role) return res.status(400).json({ message: 'Missing fields' });
-  const exists = await UserModel.exists({ email });
-  if (exists) return res.status(409).json({ message: 'Email already registered' });
-  const passwordHash = await bcrypt.hash(password, 10);
-  const user = await UserModel.create({
-    email,
-    name,
-    role,
-    passwordHash,
-    avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
-  });
-  const token = signToken({ userId: user.id, role: user.role });
-  const { passwordHash: _ph, ...safeUser } = user.toObject();
-  res.status(201).json({ user: safeUser, token });
+  try {
+    const { email, name, role, password } = req.body as { email: string; name: string; role: 'buyer' | 'seller'; password: string };
+    if (!email || !password || !name || !role) return res.status(400).json({ message: 'Missing fields' });
+    const exists = await UserModel.exists({ email });
+    if (exists) return res.status(409).json({ message: 'Email already registered' });
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await UserModel.create({
+      email,
+      name,
+      role,
+      passwordHash,
+      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
+    });
+    const token = signToken({ userId: user.id, role: user.role });
+    const { passwordHash: _ph, ...safeUser } = user.toObject();
+    res.status(201).json({ user: safeUser, token });
+  } catch (err: any) {
+    // Handle common mongoose duplicate key error
+    if (err?.code === 11000) {
+      return res.status(409).json({ message: 'Email already registered' });
+    }
+    // Mongoose validation error
+    if (err?.name === 'ValidationError') {
+      return res.status(400).json({ message: err.message });
+    }
+    // Log useful info for debugging in development
+    // eslint-disable-next-line no-console
+    console.error('Register route error:', err, 'request body:', req.body);
+    res.status(500).json({ message: err?.message || 'Internal server error' });
+  }
 });
 
 router.get('/me', requireAuth, async (req, res) => {
